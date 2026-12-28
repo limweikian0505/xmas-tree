@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>给你的圣诞树</title>
+<meta name="claude:search" content="手机圣诞贺卡动画。点击礼物盒，盒盖打开，光点飞出聚成圣诞树，并播放八音盒版《平安夜》，最后出现爱心和祝福信。">
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#05060c;color:#ffe3ee;font-family:'Ma Shan Zheng','Songti SC',serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+div{position:fixed;left:0;right:0;text-align:center;pointer-events:none}
+#text{top:76%}
+h1{margin:0 0 6px;font:400 44px 'Great Vibes',cursive;opacity:0;transition:opacity 1.5s;text-shadow:0 0 18px #ff6fa5}
+h1.on{opacity:1}
+p{margin:0 24px;white-space:pre-line;font-size:17px;line-height:1.6;min-height:5em;opacity:0;transition:opacity 2.5s}
+p.on{opacity:1}
+nav{position:fixed;right:10px;top:calc(8px + env(safe-area-inset-top,0px));display:none;gap:8px}
+button{width:36px;height:36px;border-radius:50%;border:1px solid #ffdd9955;background:#ffffff10;color:inherit;font-size:16px}
+</style></head><body>
+<canvas id="gl"></canvas><canvas id="ui"></canvas>
+<div id="text"><h1>Merry Christmas</h1><p></p></div>
+<nav><button id="r" aria-label="重播">↺</button><button id="m" aria-label="音乐开关">♫</button></nav>
+<script>
+// ===== 在这里改文字 =====
+const LETTER="致亲爱的你：\n愿这个冬天，温暖一直陪着你\n平安、开心，万事顺意";
+const WORDS=["宝贝","圣诞快乐","爱你","♡"];
+// =======================
+const $=s=>document.querySelector(s),cv=$('#ui'),g=cv.getContext('2d'),h1=$('h1'),p=$('p'),nav=$('nav');
+p.textContent=LETTER;
+const R=Math.random,TAU=Math.PI*2,clamp=v=>Math.max(0,Math.min(1,v)),ease=v=>v*v*(3-2*v),mix=(a,b,k)=>a+(b-a)*k;
+let W,H,start=null,sparks=[],words=[];
+// --- 平安夜（八音盒音色） [距中央C的半音数, 拍数] ---
+const A=[[7,1.5],[9,.5],[7,1],[4,3]],B=[[9,2],[9,1],[12,1.5],[11,.5],[9,1],...A];
+const SONG=[...A,...A,[14,2],[14,1],[11,3],[12,2],[12,1],[7,3],...B,...B,[14,2],[14,1],[17,1.5],[14,.5],[11,1],[12,3],[16,3],[12,1.5],[7,.5],[4,1],[7,1.5],[5,.5],[2,1],[0,6]];
+let ac,out,next=0,idx=0,muted=false;
+function note(semi,at,len,vol){const o=ac.createOscillator(),v=ac.createGain();o.frequency.value=261.63*2**(semi/12);v.gain.setValueAtTime(0,at);v.gain.linearRampToValueAtTime(vol,at+.03);v.gain.exponentialRampToValueAtTime(.001,at+len);o.connect(v);v.connect(out);o.start(at);o.stop(at+len+.05)}
+function schedule(){while(next<ac.currentTime+1){const[s,b]=SONG[idx],d=b*.6;note(s,next,d*1.6,.5);note(s+12,next,d*.7,.08);next+=d;idx=(idx+1)%SONG.length;if(!idx)next+=2}}
+function music(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;if(!ac){ac=new C();out=ac.createGain();out.gain.value=.14;out.connect(ac.destination);next=ac.currentTime+.8;setInterval(schedule,250)}ac.resume()}
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+// --- 画面 ---
+const gc=$('#gl'),gl=gc.getContext('webgl',{antialias:false});
+const VS=`precision highp float;attribute vec4 A,B;uniform vec2 res;uniform float T,t,dpr,base,TH,TW,mouth;varying vec4 col;varying float cross_;
+float ss(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
+void main(){float h=A.x,a=A.y,r=A.z,o=A.w,s=B.x,tone=B.y,n=B.z,k=B.w;float cx=res.x*.5,al=1.;cross_=0.;
+ vec3 c=mix(vec3(.93,.38,.62),vec3(1.,.93,.96),tone);vec2 P;float rot=T*.16;
+ if(k<1.5||k>6.5||k==5.){float an=a+rot,z=sin(an);vec2 G=vec2(cx+cos(an)*r*TW,base-h*TH+z*r*TW*.17+o);
+  float b=ss((t-2.1-n*.5)/1.1),j=ss((t-3.4-h*1.5-n*.5)/1.7),pa=n*97.+T*.5,pr=sqrt(fract(n*37.))*TW*1.35;
+  vec2 M=vec2(cx,mouth),Q=vec2(cx+cos(pa)*pr,base+sin(pa)*pr*.2);
+  P=mix(mix(M,Q,b)-vec2(0.,sin(b*3.14159)*60.*n),G,j);al=b*(.62+.38*z);
+  if(k==1.){al*=ss((t-5.8-h*2.2)*3.);P=G;}
+  if(k==5.){cross_=1.;al*=j*pow(.5+.5*sin(T*2.+n*80.),6.);}
+  if(k==7.)al*=.07*j;}
+ else if(k==2.){float g=ss((t-7.6-n*.8)/1.2),beat=1.+.04*sin(T*2.6);vec2 G=vec2(cx,base-TH-TW*.15)+vec2(h,a)*beat*TW/105.;
+  P=mix(vec2(cx,base-TH),G,g);al=g;}
+ else if(k==3.){float an=a+T*.07*(1.3-r);P=vec2(cx+cos(an)*r*TW*1.45,base+TW*.08+sin(an)*r*TW*.26);al=ss((t-2.6)/2.)*(1.15-r);}
+ else if(k==4.){P=vec2(h*res.x,mod(a*res.y+T*(3.+n*7.),res.y));al=.25+.45*pow(.5+.5*sin(T*1.5+n*60.),3.);}
+ else{float u=clamp((t-.8)/1.5-n*.22,0.,1.),an=u*15.7;P=vec2(cx+sin(an)*TW*.6*u+h*5.,mix(mouth,base-TH,u)+cos(an)*12.+a*5.);al=step(.001,u)*(1.-ss((t-2.2)/.6))*(1.-n*.7);}
+ al*=.8+.2*sin(T*2.3+n*50.);col=vec4(c,al);
+ gl_Position=vec4(P.x/res.x*2.-1.,1.-P.y/res.y*2.,0.,1.);gl_PointSize=s*dpr;}`;
+const FS=`precision mediump float;varying vec4 col;varying float cross_;
+void main(){vec2 q=gl_PointCoord*2.-1.;float d=length(q);float v=(1.-smoothstep(.12,.5,d))+.3*max(0.,1.-d)*max(0.,1.-d);
+ if(cross_>.5){vec2 w=abs(q);v=max(0.,1.-w.x*9.)*(1.-w.y)+max(0.,1.-w.y*9.)*(1.-w.x)+(1.-smoothstep(0.,.3,d));}
+ gl_FragColor=vec4(col.rgb,col.a*v);}`;
+const D=[],add=(h,a,r,o,s,tone,k)=>D.push(h,a,r,o,s,tone,R(),k);
+const TIER=[];let SUM=0;
+for(let i=0;i<10;i++){const h0=i*.087,rad=Math.pow(1-h0,.95);SUM+=rad+.12;TIER.push({i,h0,rad,n:Math.round(9+22*rad),end:SUM})}
+const onTree=()=>{const v=R()*SUM,q=TIER.find(x=>v<=x.end),b=Math.floor(R()*q.n),u=Math.pow(R(),.5),len=.86+.14*Math.abs(Math.sin(b*12.9+q.i*7.7)),
+ a=b/q.n*TAU+q.i*1.7+(R()-.5)*TAU/q.n*(1.25-u),h=q.h0+.14*Math.pow(1-u,1.25)*(1-q.h0*.45)+.014*u**6+(R()-.5)*.022*(1.2-u);
+ return[h,a,q.rad*u*len,u]};
+for(let i=0;i<30000;i++){const[h,a,r,u]=onTree();add(h,a,r,(R()-.5)*3,1.8+R()*R()*3.8,u>.82?.7+R()*.3:u*.5+R()*.2,0)}
+for(let i=0;i<900;i++){const h=.86+R()*.14;add(h,R()*TAU,(1-h)*.6*Math.sqrt(R()),0,1.8+R()*3,.4+R()*.6,0)}
+for(let i=0;i<5500;i++){const h=R()*.95,j=(R()-.5)*(R()-.5);add(h,h*TAU*5+j*.16,(1-h)*.98+.04+j*.05,j*17,1.6+R()*3.4,.45+R()*.5,1)}
+for(let i=0;i<1500;i++){const u=R()*TAU,m=i%3?Math.sqrt(R()):.9+R()*.1;add(16*Math.sin(u)**3*m+(R()-.5),-(13*Math.cos(u)-5*Math.cos(2*u)-2*Math.cos(3*u)-Math.cos(4*u))*m-2+(R()-.5),0,0,1.5+R()*2.6,.12+R()*.55,2)}
+for(let i=0;i<6000;i++){const r=i%2?Math.sqrt(R()):[.3,.55,.8][i%3]+(R()-.5)*.07;add(0,R()*TAU,r,0,1.8+R()*3,R()*.8,3)}
+for(let i=0;i<450;i++)add(R(),R(),0,0,1.5+R()*3.5,.9,4);
+for(let i=0;i<380;i++){const[h,a,r]=onTree();add(h,a,r*1.03,0,12+R()*16,.95,5)}
+for(let i=0;i<600;i++)add(R()*2-1,R()*2-1,0,0,3+R()*(i<20?30:6),.85,6);
+for(let i=0;i<500;i++){const[h,a,r]=onTree();add(h,a,r*.8,0,30+R()*26,.25,7)}
+const U={};let count=D.length/8;
+if(gl){const pr=gl.createProgram();for(const[type,src]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))p.textContent=gl.getShaderInfoLog(sh),p.className='on';gl.attachShader(pr,sh)}
+ gl.linkProgram(pr);gl.useProgram(pr);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(D),gl.STATIC_DRAW);
+ ['A','B'].forEach((n,i)=>{const l=gl.getAttribLocation(pr,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,4,gl.FLOAT,false,32,i*16)});
+ for(const n of['res','T','t','dpr','base','TH','TW','mouth'])U[n]=gl.getUniformLocation(pr,n);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE)}
+let dpr=1,nw=0;
+function resize(){dpr=Math.min(devicePixelRatio||1,2.5);W=innerWidth;H=innerHeight;for(const c of[cv,gc]){c.width=W*dpr;c.height=H*dpr}g.setTransform(dpr,0,0,dpr,0,0)}
+const geo=()=>{const TH=Math.min(H*.54,W*1.3);return{base:H*.68,TH,TW:Math.min(W*.47,TH*.48),mouth:H*.56-60}};
+function box(x,y,s,open,shake,alpha){g.save();g.translate(x,y);g.rotate(shake);g.shadowColor='#ff8fbc';g.shadowBlur=30;
+ const fill=(x0,y0,w,h,a,b)=>{const q=g.createLinearGradient(x0,0,x0+w,0);q.addColorStop(0,a);q.addColorStop(1,b);g.fillStyle=q;g.fillRect(x0,y0,w,h)};
+ g.globalAlpha=alpha;fill(-s/2,-s*.68,s,s*.68,'#fff0f5','#d9a3b8');g.shadowBlur=0;fill(-s*.09,-s*.68,s*.18,s*.68,'#ff9ac0','#d95c8c');
+ g.translate(open*s*.8,-s*.68-open*s*1.2);g.rotate(open*1.1);g.globalAlpha=alpha*(1-open*.85);
+ fill(-s*.57,-s*.2,s*1.14,s*.22,'#ffffff','#e6b4c8');fill(-s*.09,-s*.2,s*.18,s*.22,'#ff9ac0','#d95c8c');
+ g.fillStyle='#ff9ac0';for(const d of[-1,1]){g.beginPath();g.moveTo(0,-s*.2);g.bezierCurveTo(d*s*.15,-s*.55,d*s*.52,-s*.45,d*s*.34,-s*.24);g.bezierCurveTo(d*s*.25,-s*.16,d*s*.1,-s*.18,0,-s*.2);g.fill()}g.restore()}
+function frame(now){
+ const time=now/1000,t=start===null?-1:time-start,G=geo(),cx=W/2,boxY=H*.56;
+ if(gl){gl.viewport(0,0,gc.width,gc.height);gl.clearColor(.025,.012,.032,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform2f(U.res,W,H);gl.uniform1f(U.T,time%1000);gl.uniform1f(U.t,t);gl.uniform1f(U.dpr,dpr);for(const n in G)gl.uniform1f(U[n],G[n]);gl.drawArrays(gl.POINTS,0,count)}
+ g.clearRect(0,0,W,H);g.textAlign='center';
+ const gone=ease(clamp((t-2)/1.2));
+ if(gone<1){const open=t<0?0:ease(clamp((t-.5)/.8)),shake=t>0&&t<.5?Math.sin(t*38)*.09*Math.sin(t*TAU):0;
+  g.globalAlpha=1;box(cx,boxY+gone*20,104*(1-gone*.3),open,shake,1-gone);
+  if(t<0){g.globalAlpha=.65+.35*Math.sin(time*2.5);g.fillStyle='#ffdce8';g.font="19px 'Ma Shan Zheng',serif";g.fillText('点一下，拆开你的礼物',cx,boxY+42)}}
+ h1.classList.toggle('on',t>8.4);p.classList.toggle('on',t>9.6);
+ if(t>12&&words.length<7&&R()<.04){const L=R()<.5,m=Math.max(40,(W/2-G.TW)*.9),x=L?34+R()*(m-34):W-34-R()*(m-34),y=H*(.12+.5*R());
+  if(!words.some(f=>Math.abs(f.x-x)<90&&Math.abs(f.y-y)<55))words.push({x,y,s:13+R()*8,w:WORDS[nw++%WORDS.length],b:time})}
+ words=words.filter(f=>time-f.b<5);g.fillStyle='#ffc1d9';g.shadowColor='#ff6fa5';g.shadowBlur=10;
+ for(const f of words){const u=(time-f.b)/5;g.globalAlpha=Math.sin(u*Math.PI)*.85;g.font=f.s+"px 'Ma Shan Zheng',serif";g.fillText(f.w,f.x,f.y-u*34)}
+ for(const[x,y,b]of sparks){const u=(time-b)/1.5;g.globalAlpha=Math.max(0,1-u);g.font='18px serif';g.fillText('♥',x,y-u*50)}
+ sparks=sparks.filter(s=>time-s[2]<1.5);g.shadowBlur=0;
+ requestAnimationFrame(frame)
+}
+cv.addEventListener('click',e=>{const now=performance.now()/1000;if(start===null){start=now;music();nav.style.display='flex';return}
+ sparks.push([e.clientX,e.clientY,now]);const G=geo();
+ if(Math.hypot(e.clientX-W/2,e.clientY-(G.base-G.TH-G.TW*.15))<45)for(let i=0;i<14;i++)sparks.push([W/2+(R()-.5)*120,e.clientY+(R()-.5)*80,now])});
+$('#r').onclick=()=>{start=null;words=[];h1.classList.remove('on');p.classList.remove('on');nav.style.display='none'};
+$('#m').onclick=()=>{muted=!muted;if(out)out.gain.value=muted?0:.14;$('#m').style.opacity=muted?.4:1};
+addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+</script></body></html>
