@@ -8,11 +8,14 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#05060c;color:#ffe3ee;font-family:'Ma Shan Zheng','Songti SC',serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 div{position:fixed;left:0;right:0;text-align:center;pointer-events:none}
-#text{top:76%}
+#text{bottom:calc(14px + env(safe-area-inset-bottom,0px))}
 h1{margin:0 0 6px;font:400 44px 'Great Vibes','Ma Shan Zheng',cursive;opacity:0;transition:opacity 1.5s;text-shadow:0 0 18px #ff6fa5}
 h1.on{opacity:1}
 p{margin:0 24px;white-space:pre-line;font-size:17px;line-height:1.6;min-height:5em;opacity:0;transition:opacity 2.5s}
 p.on{opacity:1}
+#text{text-shadow:0 0 4px #000,0 0 10px #000}
+h1{white-space:nowrap;font-size:min(44px,8.4vw);text-shadow:0 0 14px #ff6fa5}
+p{margin:0 18px;font-size:clamp(14px,4.2vw,18px);line-height:1.55;min-height:0}
 nav{position:fixed;right:10px;top:calc(8px + env(safe-area-inset-top,0px));display:none;gap:8px}
 button{width:36px;height:36px;border-radius:50%;border:1px solid #ffdd9955;background:#ffffff10;color:inherit;font-size:16px}
 body::after{content:'';position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 60% 40% at 50% 48%,#ff6fa51f,transparent 70%)}
@@ -99,8 +102,10 @@ if(gl){const pr=gl.createProgram();for(const[type,src]of[[gl.VERTEX_SHADER,VS],[
  ['A','B'].forEach((n,i)=>{const l=gl.getAttribLocation(pr,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,4,gl.FLOAT,false,32,i*16)});
  for(const n of['res','T','t','dpr','base','TH','TW','mouth'])U[n]=gl.getUniformLocation(pr,n);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE)}
 let dpr=1,nw=0,leaving=false,opened=false,taps=0,tapAt=-9,bits=[];
-function resize(){dpr=Math.min(devicePixelRatio||1,2.5);W=innerWidth;H=innerHeight;for(const c of[cv,gc]){c.width=W*dpr;c.height=H*dpr}g.setTransform(dpr,0,0,dpr,0,0)}
-const geo=()=>{const TH=Math.min(H*.54,W*1.3);return{base:H*.68,TH,TW:Math.min(W*.47,TH*.48),mouth:H*.56-60}};
+function resize(){dpr=Math.min(devicePixelRatio||1,2.5);W=innerWidth;H=innerHeight;for(const c of[cv,gc]){c.width=W*dpr;c.height=H*dpr}g.setTransform(dpr,0,0,dpr,0,0);fit()}
+const geo=()=>{const bottom=H-$('#text').offsetHeight-22,base=bottom-Math.min(W*.42,H*.26)*.3,TH=Math.max(160,Math.min(H*.54,W*1.3,(base-75)/.98));return{base,TH,TW:Math.min(W*.42,TH*.48),mouth:H*.56-60}};
+function fit(){h1.style.fontSize='';const over=h1.scrollWidth/h1.clientWidth;if(over>1)h1.style.fontSize=parseFloat(getComputedStyle(h1).fontSize)/over*.96+'px'}
+document.fonts&&document.fonts.ready.then(fit);
 function box(x,y,s,open,shake,alpha){g.save();g.translate(x,y);g.rotate(shake);g.shadowColor='#ff8fbc';g.shadowBlur=30;
  const fill=(x0,y0,w,h,a,b)=>{const q=g.createLinearGradient(x0,0,x0+w,0);q.addColorStop(0,a);q.addColorStop(1,b);g.fillStyle=q;g.fillRect(x0,y0,w,h)};
  g.globalAlpha=alpha;fill(-s/2,-s*.68,s,s*.68,'#fff0f5','#d9a3b8');g.shadowBlur=0;fill(-s*.09,-s*.68,s*.18,s*.68,'#ff9ac0','#d95c8c');
@@ -126,7 +131,7 @@ function frame(now){
  if(t>12&&WORDS.length&&words.length<7&&R()<.04){const L=R()<.5,m=Math.max(40,(W/2-G.TW)*.9),x=L?34+R()*(m-34):W-34-R()*(m-34),y=H*(.12+.5*R());
   if(!words.some(f=>Math.abs(f.x-x)<90&&Math.abs(f.y-y)<55))words.push({x,y,s:13+R()*8,w:WORDS[nw++%WORDS.length],b:time})}
  words=words.filter(f=>time-f.b<5);g.fillStyle='#ffc1d9';g.shadowColor='#ff6fa5';g.shadowBlur=10;
- for(const f of words){const u=(time-f.b)/5;g.globalAlpha=Math.sin(u*Math.PI)*.85;g.font=f.s+"px 'Ma Shan Zheng',serif";g.fillText(f.w,f.x,f.y-u*34)}
+ for(const f of words){const u=(time-f.b)/5;g.globalAlpha=Math.sin(u*Math.PI)*.85;g.font=f.s+"px 'Ma Shan Zheng',serif";const half=g.measureText(f.w).width/2+8;g.fillText(f.w,Math.max(half,Math.min(W-half,f.x)),f.y-u*34)}
  if(t>.2&&t<1.2){const u=(t-.2);g.globalAlpha=1-u;g.strokeStyle='#ffd6e6';g.lineWidth=3*(1-u)+.5;g.beginPath();g.arc(cx,boxY-50,20+u*Math.max(W,H)*.45,0,TAU);g.stroke()}
  bits=bits.filter(q=>time-q.b<2.4);for(const q of bits){const u=time-q.b,k=(1-Math.exp(-2.2*u))/2.2;g.globalAlpha=clamp(1-u/2.4);g.fillStyle=q.c;g.font=q.s+'px serif';g.fillText(q.ch,q.x+q.vx*k,q.y+q.vy*k+60*u*u)}
  g.fillStyle='#ffc1d9';for(const[x,y,b]of sparks){const u=(time-b)/1.5;g.globalAlpha=Math.max(0,1-u);g.font='18px serif';g.fillText('♥',x,y-u*50)}
